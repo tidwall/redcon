@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"strconv"
 	"strings"
@@ -915,7 +916,8 @@ func (rd *Reader) readCommands(leftover *int) ([]Command, error) {
 										return nil, errInvalidBulkLength
 									}
 									size, ok := parseInt(b[si+1 : i-1])
-									if !ok || size < 0 {
+									if !ok || size < 0 ||
+										size > math.MaxInt-i-2 {
 										return nil, errInvalidBulkLength
 									}
 									if i+size+2 >= len(b) {

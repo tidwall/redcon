@@ -767,3 +767,56 @@ func TestPubSub(t *testing.T) {
 	// stop the timeout
 	final <- true
 }
+
+func TestLargeSize(t *testing.T) {
+	ln, err := net.Listen("tcp", ":12341")
+	if err != nil {
+		panic(err)
+	}
+	go func() {
+		err := Serve(ln, func(conn Conn, cmd Command) {
+			conn.WriteString("PONG")
+		}, nil, nil)
+		if err != nil {
+			panic(err)
+		}
+	}()
+	var data [128]byte
+
+	var ping bool
+	start := time.Now()
+	var c net.Conn
+	for time.Since(start) < time.Second*5 {
+		time.Sleep(time.Millisecond * 5)
+		var err error
+		c, err = net.Dial("tcp", ":12341")
+		if err != nil {
+			c.Close()
+			continue
+		}
+		_, err = c.Write([]byte("PING\r\n"))
+		if err != nil {
+			c.Close()
+			continue
+		}
+		n, err := c.Read(data[:])
+		if err != nil || string(data[:n]) != "+PONG\r\n" {
+			c.Close()
+			continue
+		}
+		ping = true
+		break
+	}
+	defer c.Close()
+	if !ping {
+		t.Fatal("no pong")
+	}
+
+	_, err = c.Write([]byte("*1\r\n$9223372036854775806\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Read(data[:])
+	ln.Close()
+	// no panic
+}
